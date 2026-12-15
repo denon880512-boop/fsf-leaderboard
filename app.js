@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
-const [host,key]=location.hash.slice(1).split('/'),phone=!!host,storageKey=location.pathname+'FSF1'
+const [host,key]=location.hash.slice(1).split('/'),phone=!!(host&&key),storageKey=location.pathname+'FSF1'
 let state=phone?null:JSON.parse(localStorage.getItem(storageKey))||{players:[],mode:'k',v:0},peer,secret=uid(),link,clients=new Set(),editing='',pending=false,pg=0,timer,hide,ready=false
 const pad=n=>String(n).padStart(2,'0'),time=x=>x.t==null?'--:--':pad(Math.floor(x.t/60))+':'+pad(x.t%60)
 function cmp(a,b){return (state.mode==='p'&&b.p-a.p)||b.k-a.k||(a.t??9999)-(b.t??9999)||b.p-a.p}
@@ -39,7 +39,20 @@ function render(old=[]){banner.hidden=true;
 }
 function clearInput(){editing='';$('form').reset();$('del').hidden=true;$('save').textContent='添加成绩'}
 function lock(){for(let id of ['sort','save','reset','del','download'])$(id).disabled=pending||!state||(phone&&!ready)}
-function reply(err){pending=false;lock();$('msg').textContent=err||'已同步到大屏';if(!err)clearInput()}
+const local=location.protocol==='file:', mobile=matchMedia('(pointer: coarse)').matches||innerWidth<700
+const room=uid().slice(0,10)
+let pin=uid().slice(0,10),watchdog
+function indicate(){
+ $('signal').textContent=clients.size?'● 手机已连接':local?'本机模式':'手机未连接'
+ $('signal').style.fontSize='min(1.8vh,2.5vw)'
+}
+$('go').onclick=()=>{
+ let s=$('code').value.replace(/[-\s]/g,'').toLowerCase()
+ if(!/^[0-9a-f]{20}$/.test(s))return $('hint').textContent='请输入完整的 20 位配对码'
+ location.hash='fsf-'+s.slice(0,10)+'/'+s.slice(10)
+ location.reload()
+}
+function reply(err){clearTimeout(watchdog);pending=false;lock();$('msg').textContent=err||(phone?'电脑已确认 · 第 '+state.v+' 次更新':'仅保存到本机榜单 · 未向其他电脑发送');if(!err)clearInput()}
 function apply(m,c){
  let error='',old=ranked(),s=structuredClone(state),x=m.x
  if(m.v!==s.v)error='榜单有变动，请核对后重试'
@@ -63,7 +76,7 @@ function submit(op,x){
  if(!phone)return apply(m)
  if(!ready||!link?.open)return $('msg').textContent='连接中，请稍后重试'
  pending=true;lock();$('msg').textContent='同步中…';link.send(m)
- let l=link;setTimeout(()=>{if(pending&&l===link)drop()},8000)
+ let l=link;clearTimeout(watchdog);watchdog=setTimeout(()=>{if(pending&&l===link)drop()},8000)
 }
 $('form').onsubmit=e=>{e.preventDefault();let val=id=>$(id).value
  if(!val('kills')&&!val('points'))return $('msg').textContent='请输入击杀或积分'
@@ -80,10 +93,10 @@ $('back').onclick=()=>panel(false)
 const statusText=t=>$('status').textContent=t
 function qr(){
  if(!peer?.id)return
- let q=qrcode(0,'M');q.addData(location.href.split('#')[0]+'#'+peer.id+'/'+secret);q.make();$('qr').innerHTML=q.createImgTag(5)
+ $('pin').textContent=(room+pin).toUpperCase().match(/.{5}/g).join('-');let q=qrcode(0,'M');q.addData(location.href.split('#')[0]+'#'+peer.id+'/'+secret);q.make();$('qr').innerHTML=q.createImgTag(5)
 }
-$('revoke').onclick=()=>{secret=uid();for(let c of clients)c.close();clients.clear();qr();statusText('已更换配对码')}
-function drop(){let c=link;link=null;ready=false;if(pending)reply('未收到确认，请重连后核对榜单');lock();c?.close();statusText('正在重连大屏…')}
+$('revoke').onclick=()=>{secret=uid();pin=uid().slice(0,10);for(let c of clients)c.close();clients.clear();indicate();qr();statusText('已更换配对码')}
+function drop(){let c=link;link=null;ready=false;if(pending)reply('未收到确认，请重连后核对榜单');lock();c?.close();statusText('尚未连上大屏 · 正在重试。电脑刷新后请重新扫码，连接超时可尝试换用热点。')}
 function connect(){
  if(!peer?.open||link)return
  let c=link=peer.connect(host,{reliable:true,metadata:{key}})
@@ -92,17 +105,27 @@ function connect(){
  setTimeout(()=>{if(c===link&&!ready)drop()},10000)
 }
 function start(){
- if(typeof Peer==='undefined'||location.protocol==='file:')return statusText('本地模式 · 请部署到 HTTPS 后扫码')
- statusText('正在连接配对服务…');peer=new Peer()
- peer.on('open',()=>{if(phone)connect();else{statusText('配对服务已连接');qr()}})
+ if(typeof Peer==='undefined'||location.protocol==='file:')return statusText('本地文件无法连接手机。请在电脑打开 GitHub Pages 发布网址后配对。')
+ statusText(phone?'正在连接大屏…':'仅操作本机 · 正在获取配对码…');peer=phone?new Peer():new Peer('fsf-'+room)
+ peer.on('open',()=>{if(phone)connect();else{statusText(clients.size?'● 手机已连接':'仅操作本机 · 请展开手机配对，用手机扫码');qr()}})
  peer.on('connection',c=>{
- if(phone||c.metadata?.key!==secret){c.on('open',()=>c.close());return}
- c.on('open',()=>{if(c.metadata.key!==secret)return c.close();clients.add(c);c.send({state});statusText('● 手机已连接')})
+ if(phone||![secret,pin].includes(c.metadata?.key)){c.on('open',()=>c.close());return}
+ c.on('open',()=>{if(![secret,pin].includes(c.metadata.key))return c.close();clients.add(c);indicate();c.send({state});statusText('● 手机已连接')})
  c.on('data',m=>{if(clients.has(c))apply(m,c)})
- c.on('close',()=>{clients.delete(c);if(!clients.size)statusText('等待手机连接')})
+ c.on('close',()=>{clients.delete(c);indicate();if(!clients.size)statusText('等待手机连接')})
  })
- peer.on('error',()=>{if(!ready)statusText('配对失败，请检查网络或重新扫码')})
+ peer.on('error',()=>{if(!ready)statusText(phone?'配对失败，请检查网络或重新扫描电脑上的二维码':'仅操作本机 · 配对服务不可用，请检查网络')})
  setInterval(()=>{if(peer.disconnected&&!peer.destroyed)peer.reconnect();if(phone)connect()},3500)
+}
+$('join').hidden=phone||local
+indicate()
+if(!phone&&mobile&&!local){
+ $('controls').hidden=true
+ $('pair').hidden=true
+ let b=document.createElement('button')
+ b.textContent='仅管理本机榜单（不发送到电脑）'
+ b.onclick=()=>{$('controls').hidden=false;$('pair').hidden=false;b.hidden=true}
+ $('join').append(b)
 }
 if(phone){panel(true);$('back').hidden=$('pair').hidden=true;lock();start()}else render()
 

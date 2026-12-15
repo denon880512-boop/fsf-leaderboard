@@ -6,20 +6,20 @@ header,footer,.flex{display:flex;align-items:center;justify-content:space-betwee
 #panel{max-width:560px;margin:auto;padding:18px;line-height:1.5}input,select{background:#182936;color:white;border:1px solid #435563;width:100%;margin:5px 0 12px}label{display:block;flex:1;color:#b6c6cf;font-size:14px}.hot{background:#e53348;font-weight:bold;width:100%}#list button{display:block;text-align:left;width:100%;margin:6px 0;overflow-wrap:anywhere}#status,#msg{color:var(--g)}#qr{text-align:center}#qr img{width:220px;max-width:100%;image-rendering:pixelated}details{margin:15px 0}summary{cursor:pointer}#panel h2{margin:10px 0} [hidden]{display:none!important}
 @media(max-aspect-ratio:1/1){#board{padding:0 3vw}.head,footer,small{font-size:2.6vw}.line{grid-template-columns:12% 38% 15% 19% 16%}header b{font-size:3vw}#hero i{display:none}h1{font-size:10vw}}
 </style><link rel="stylesheet" href="match.css">
-<svg width="0" height="0" style="position:absolute"><filter id="keygray" color-interpolation-filters="sRGB"><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 1 0 0"/><feComponentTransfer><feFuncA type="table" tableValues="1 1 1 1 1 1 1 1 1 1 1 1 1 1 0 0 0 1 1 1 1"/></feComponentTransfer><feComposite in="SourceGraphic" operator="in"/></filter></svg><div id="board"><aside><img id="agent" alt="" src="f703c46f.png"><article><small id="label"></small><div id="leader"></div><div id="stats"></div></article></aside><header><button id="logo" aria-label="FSF 瞬界"></button><span>×</span><div class="mogu" role="img" aria-label="蘑菇电竞"></div><b>FSF 瞬界 × 蘑菇电竞</b><small><em>● LIVE</em>　 /　 无畏契约</small></header>
+<svg width="0" height="0" style="position:absolute"><filter id="keygray" color-interpolation-filters="sRGB"><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 1 0 0"/><feComponentTransfer><feFuncA type="table" tableValues="1 1 1 1 1 1 1 1 1 1 1 1 1 1 0 0 0 1 1 1 1"/></feComponentTransfer><feComposite in="SourceGraphic" operator="in"/></filter></svg><div id="board"><aside><img id="agent" alt="" src="f703c46f.png"><article><small id="label"></small><div id="leader"></div><div id="stats"></div></article></aside><header><button id="logo" aria-label="FSF 瞬界"></button><span>×</span><div class="mogu" role="img" aria-label="蘑菇电竞"></div><b>FSF 瞬界 × 蘑菇电竞</b><small><em><span id="signal">本机模式</span></em>　 /　 无畏契约</small></header>
 <div id="hero"><h1>个人乱斗 <em>排行榜</em></h1><small>DEATHMATCH<br>LEADERBOARD</small></div>
 <div class="line head"><span>排名</span><span>玩家 ID</span><span>击杀</span><span>用时</span><span>积分</span></div><div id="rows"></div>
 <footer><span id="total"></span><span id="mode"></span><span id="page"></span></footer></div><div id="banner" hidden></div>
-<section id="panel" hidden><div class="flex"><h2>FSF / 赛事控制</h2><button id="back">返回大屏</button></div><div id="status"></div>
-<details id="pair"><summary>手机配对 · 仅向工作人员展示</summary><div id="qr"></div><button id="revoke">撤销配对并换码</button></details>
-<label>排名方式<select id="sort"><option value="k">击杀优先 → 用时短 → 积分高</option><option value="p">积分优先 → 击杀多 → 用时短</option></select></label>
+<section id="panel" hidden><div class="flex"><h2>FSF / 赛事控制</h2><button id="back">返回大屏</button></div><div id="status"></div><section id="join"><p>要控制另一台电脑，请扫描电脑后台二维码，或输入电脑显示的配对码。</p><input id="code" autocomplete="off" placeholder="输入 20 位配对码"><button id="go">连接电脑大屏</button><p id="hint"></p></section>
+<details id="pair"><summary>手机配对 · 仅向工作人员展示</summary><div id="pin" style="text-align:center;font:bold 20px monospace;color:#ffe733"></div><div id="qr"></div><button id="revoke">撤销配对并换码</button></details>
+<div id="controls"><label>排名方式<select id="sort"><option value="k">击杀优先 → 用时短 → 积分高</option><option value="p">积分优先 → 击杀多 → 用时短</option></select></label>
 <form id="form"><label>玩家名称<input id="nick" maxlength="20" required placeholder="输入玩家 ID" autocomplete="off"></label>
 <div class="flex"><label>击杀<input type="number" id="kills" min="0" max="40" inputmode="numeric" placeholder="0"></label><label>积分<input type="number" id="points" min="0" max="999999" inputmode="numeric" placeholder="默认等于击杀"></label></div>
 <div class="flex"><label>用时 · 分<input type="number" id="mins" min="0" max="99" inputmode="numeric" placeholder="可选"></label><label>秒<input type="number" id="secs" min="0" max="59" inputmode="numeric" placeholder="00"></label></div>
 <button class="hot" id="save">添加成绩</button></form><p id="msg" role="status"></p>
 <div class="flex"><button id="cancel">清空输入</button><button id="del" hidden>删除此人</button></div>
-<h3>点击玩家修改成绩</h3><div id="list"></div><br><div class="flex"><button id="download">导出 CSV</button><button id="reset">清空榜单</button></div></section>
-<script src="peer.js"></script><script src="qr.js"></script><script src="app.js"></script></html>
+<h3>点击玩家修改成绩</h3><div id="list"></div><br><div class="flex"><button id="download">导出 CSV</button><button id="reset">清空榜单</button></div></div></section>
+<script src="peer.js"></script><script src="qr.js"></script><script src="app.js?v=3"></script></html>
 
 
 
