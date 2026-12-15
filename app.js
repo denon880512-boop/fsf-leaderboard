@@ -33,17 +33,17 @@ function render(old=[]){banner.hidden=true;
  $('sort').value=state.mode;$('list').replaceChildren()
  for(let x of ranked()){
  let b=document.createElement('button');b.textContent='#'+x.r+'　'+x.n+'　'+x.k+' 杀 · '+time(x)+' · '+x.p+' 分'
- b.onclick=()=>{editing=x.id;$('nick').value=x.n;$('kills').value=x.k;$('points').value=x.p;$('mins').value=x.t==null?'':Math.floor(x.t/60);$('secs').value=x.t==null?'':x.t%60;$('save').textContent='更新成绩';$('del').hidden=false;$('msg').textContent='';$('nick').focus();window.scrollTo(0,0)}
+ b.onclick=()=>{$('pair').open=true;editing=x.id;$('nick').value=x.n;$('kills').value=x.k;$('points').value=x.p;$('mins').value=x.t==null?'':Math.floor(x.t/60);$('secs').value=x.t==null?'':x.t%60;$('save').textContent='更新成绩';$('del').hidden=false;$('msg').textContent='';$('nick').focus();window.scrollTo(0,0)}
  $('list').append(b)
  }
 }
 function clearInput(){editing='';$('form').reset();$('del').hidden=true;$('save').textContent='添加成绩'}
 function lock(){for(let id of ['sort','save','reset','del','download'])$(id).disabled=pending||!state||(phone&&!ready)}
-const local=location.protocol==='file:', mobile=matchMedia('(pointer: coarse)').matches||innerWidth<700
+const local=location.protocol==='file:', mobile=innerWidth<700||/Android|iPhone|iPad/i.test(navigator.userAgent)
 const room=uid().slice(0,10)
 let pin=uid().slice(0,10),watchdog
 function indicate(){
- $('signal').textContent=clients.size?'● 手机已连接':local?'本机模式':'手机未连接'
+ $('signal').textContent=clients.size?'● 手机已连接':local?'本地大屏':'手机未连接'
  $('signal').style.fontSize='min(1.8vh,2.5vw)'
 }
 $('go').onclick=()=>{
@@ -86,14 +86,22 @@ $('sort').onchange=e=>submit('mode',e.target.value)
 $('del').onclick=()=>confirm('删除该成绩？')&&submit('del',editing)
 $('reset').onclick=()=>prompt('输入“清空”删除全部成绩，建议先导出')==='清空'&&submit('reset')
 $('download').onclick=()=>{let a=document.createElement('a');a.download='FSF-'+Date.now()+'.csv';a.href=URL.createObjectURL(new Blob(['\ufeff排名,玩家,击杀,用时,积分\r\n'+ranked().map(x=>[x.r,'"'+x.n.replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"',x.k,time(x),x.p].join(',')).join('\r\n')],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-function panel(on){$('panel').hidden=!on;$('board').hidden=on;$('pair').open=false;$('banner').hidden=true}
+function panel(on){$('panel').hidden=!on;$('board').hidden=on;$('pair').open=on&&!phone&&!clients.size;$('banner').hidden=true}
 let taps=0,last=0
 $('logo').onclick=()=>{if(Date.now()-last>1600)taps=0;last=Date.now();if(++taps===15){taps=0;panel(true);if(!peer)start()}}
 $('back').onclick=()=>panel(false)
 const statusText=t=>$('status').textContent=t
+let base=local?'':location.href.split('#')[0]
+$('urlbox').hidden=!local
+$('make').onclick=()=>{
+ try{
+ let u=new URL($('published').value.trim())
+ if(u.protocol!=='https:'||u.hostname==='github.com'||u.username||u.password)throw Error()
+ u.hash='';base=u.href;$('urlerror').textContent='';qr()
+ }catch{$('urlerror').textContent='请填写以 https:// 开头的已发布网页地址，不能使用 GitHub 仓库地址。'}
+}
 function qr(){
- if(!peer?.id)return
- $('pin').textContent=(room+pin).toUpperCase().match(/.{5}/g).join('-');let q=qrcode(0,'M');q.addData(location.href.split('#')[0]+'#'+peer.id+'/'+secret);q.make();$('qr').innerHTML=q.createImgTag(5)
+ $('pin').textContent=(room+pin).toUpperCase().match(/.{5}/g).join('-');if(!base)return;let q=qrcode(0,'M');q.addData(base+'#fsf-'+room+'/'+secret);q.make();$('qr').innerHTML=q.createImgTag(5)
 }
 $('revoke').onclick=()=>{secret=uid();pin=uid().slice(0,10);for(let c of clients)c.close();clients.clear();indicate();qr();statusText('已更换配对码')}
 function drop(){let c=link;link=null;ready=false;if(pending)reply('未收到确认，请重连后核对榜单');lock();c?.close();statusText('尚未连上大屏 · 正在重试。电脑刷新后请重新扫码，连接超时可尝试换用热点。')}
@@ -105,9 +113,9 @@ function connect(){
  setTimeout(()=>{if(c===link&&!ready)drop()},10000)
 }
 function start(){
- if(typeof Peer==='undefined'||location.protocol==='file:')return statusText('本地文件无法连接手机。请在电脑打开 GitHub Pages 发布网址后配对。')
+ if(!phone)qr();if(typeof Peer==='undefined')return statusText('配对组件未加载，请检查 peer.js')
  statusText(phone?'正在连接大屏…':'仅操作本机 · 正在获取配对码…');peer=phone?new Peer():new Peer('fsf-'+room)
- peer.on('open',()=>{if(phone)connect();else{statusText(clients.size?'● 手机已连接':'仅操作本机 · 请展开手机配对，用手机扫码');qr()}})
+ peer.on('open',()=>{if(phone)connect();else{statusText(clients.size?'● 手机已连接':'等待手机连接 · 扫码或输入配对码');qr()}})
  peer.on('connection',c=>{
  if(phone||![secret,pin].includes(c.metadata?.key)){c.on('open',()=>c.close());return}
  c.on('open',()=>{if(![secret,pin].includes(c.metadata.key))return c.close();clients.add(c);indicate();c.send({state});statusText('● 手机已连接')})
@@ -121,7 +129,7 @@ $('join').hidden=phone||local
 indicate()
 if(!phone&&mobile&&!local){
  $('controls').hidden=true
- $('pair').hidden=true
+ $('pair').open=false
  let b=document.createElement('button')
  b.textContent='仅管理本机榜单（不发送到电脑）'
  b.onclick=()=>{$('controls').hidden=false;$('pair').hidden=false;b.hidden=true}
@@ -140,4 +148,5 @@ function spotlight(top,tie){
  $('leader').style.fontSize=top?.n.length>10?'2.45vw':''
  $('stats').textContent=top?top.k+' 击杀　 /　 '+time(top)+'　 /　 '+top.p+' 分':'FSF 瞬界 × 蘑菇电竞'
 }
+
 
